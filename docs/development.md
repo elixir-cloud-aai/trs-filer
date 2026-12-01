@@ -426,9 +426,9 @@ tags exactly that image `X.Y.Z` (and `latest`, if it is the highest stable
 release on `main`), attests and signs the chart, and creates a GitHub
 release with the chart (`.tgz`), its Sigstore bundle (`.tgz.sigstore.json`)
 and the release notes (see below); then, if the repository is registered
-at Pubgrade, it registers the image there (see below). Releases are immutable (see
-the repository settings below): once published, their assets can't be
-added, replaced or deleted. The workflow therefore creates the release as
+at Pubgrade, it registers the image there (see below). Releases are
+immutable (see the repository settings below): once published, their
+assets can't be added, replaced or deleted. The workflow therefore creates the release as
 a draft, uploads the assets and publishes it last. A re-run finishes a
 draft left by an earlier attempt; if the release is already published
 (e.g., by hand), it uploads nothing and fails unless the release has

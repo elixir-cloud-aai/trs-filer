@@ -625,8 +625,8 @@ jobs:
   # once; a failed run says so, and re-running this job sends it again. The
   # token is a secret of the `release` environment, like the other release
   # credentials, so this job needs an approval there, too. The job only runs
-  # once the repository is registered at Pubgrade: `PUBGRADE_URL` is an
-  # organization variable, visible to every repository, so the job also
+  # once the repository is registered at Pubgrade: `PUBGRADE_URL` is usually
+  # an organization variable, visible to every repository, so the job also
   # needs the repository variable `PUBGRADE_REPOSITORY_ID`. Both have to be
   # visible to the job's `if:`, which is evaluated before the job enters its
   # environment (variables of the environment don't count), and a check in a
