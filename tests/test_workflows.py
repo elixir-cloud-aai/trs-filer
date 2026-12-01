@@ -559,10 +559,9 @@ def test_notify_job() -> None:
 
     `notify` needs `publish`, the job that tags the image `X.Y.Z`, so that
     the subscribed deployments find the tag, and runs only if both
-    `PUBGRADE_URL` (an organization variable, so it alone gates nothing) and
-    the repository variable `PUBGRADE_REPOSITORY_ID` are set (so that
-    releases of unregistered repositories don't wait for its approval), in
-    the `release` environment (which holds its
+    `PUBGRADE_URL` and the repository variable `PUBGRADE_REPOSITORY_ID` are
+    set (so that releases of repositories not registered at Pubgrade don't
+    wait for its approval), in the `release` environment (which holds its
     token), without permissions. No other job needs it, so that a failed
     notification never holds up the release. Its only step is Pubgrade's
     action, pinned to the commit of v0.3.0, with the image as tagged

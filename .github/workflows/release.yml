@@ -9,9 +9,10 @@
 # provenance, sign it (Sigstore keyless signing) and tag it, and create the
 # GitHub release with the chart attached, also attested and signed
 # (`publish`; see "Verifying images and charts" in `docs/operations.md`),
-# then, if it is configured, register the image at Pubgrade (`notify`).
-# `push` and `publish` each need approval in the `release` environment, and
-# so does `notify` if Pubgrade is configured.
+# then, if the repository is registered at Pubgrade (variables
+# `PUBGRADE_URL` and `PUBGRADE_REPOSITORY_ID` set), register the image there
+# (`notify`). `push` and `publish` each need approval in the `release`
+# environment, and so does `notify` if it runs.
 # Re-running all jobs builds, scans, signs and tags a new digest (and
 # packages the chart again), unless the GitHub release is published
 # already: then `publish` fails before it attests, signs or tags anything

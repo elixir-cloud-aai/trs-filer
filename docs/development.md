@@ -425,8 +425,8 @@ provenance of the scanned digest and signs it (see
 tags exactly that image `X.Y.Z` (and `latest`, if it is the highest stable
 release on `main`), attests and signs the chart, and creates a GitHub
 release with the chart (`.tgz`), its Sigstore bundle (`.tgz.sigstore.json`)
-and the release notes (see below); then, if Pubgrade is configured, it
-registers the image at Pubgrade (see below). Releases are immutable (see
+and the release notes (see below); then, if the repository is registered
+at Pubgrade, it registers the image there (see below). Releases are immutable (see
 the repository settings below): once published, their assets can't be
 added, replaced or deleted. The workflow therefore creates the release as
 a draft, uploads the assets and publishes it last. A re-run finishes a
@@ -491,25 +491,29 @@ Setting | Kind | Where | Meaning
 the organization sees it. The job "Notify Pubgrade" is skipped unless both
 `PUBGRADE_URL` and `PUBGRADE_REPOSITORY_ID` are set, i.e. until the
 repository is registered at Pubgrade (and in forks, which have neither), so
-releases don't wait for its approval. Set both as organization or repository
-variables, not in the `release` environment: a job's condition is evaluated
-before the job enters its environment, so a variable there doesn't switch
-the job on. Once both are set, the job waits for an approval in the
-`release` environment, like pushing and publishing, and fails if the token
-is missing or a setting is invalid: the identifier and the token may only
-hold letters, digits, `.`, `~` and `-` (as Pubgrade issues them). If only this job fails or is rejected, the release is
+releases don't wait for its approval. Set `PUBGRADE_URL` as an organization
+or repository variable and `PUBGRADE_REPOSITORY_ID` as a repository variable
+(never for the organization, which would switch the job on in every
+repository), and neither in the `release` environment: a job's condition is
+evaluated before the job enters its environment, so a variable there doesn't
+switch the job on (and one of the same name there would override the
+organization or repository value within the job). Once both are set, the job
+waits for an approval in the `release` environment, like pushing and
+publishing, and fails if the token is missing or a setting is invalid: the
+identifier and the token may only hold letters, digits, `.`, `~` and `-` (as
+Pubgrade issues them). If only this job fails or is rejected, the release is
 published all the same: fix the settings and re-run the failed job (not all
 jobs, which fail in `publish` once the release is published), or leave it;
 don't release a new version for it. Re-running it notifies the deployments
-again, without a new release. Unless it failed on an invalid setting or
-with "Could not reach Pubgrade (curl exit status 6)" or "(... 7)" (no
+again, without a new release. Unless it failed on an invalid setting or with
+"Could not reach Pubgrade (curl exit status 6)" or "(... 7)" (no
 connection), Pubgrade may have registered the build all the same: check the
 repository's builds (`GET /repositories/{id}/builds`) before re-running it,
 as re-running notifies the subscribed deployments again. Pubgrade doesn't
 compare versions: the deployments roll out the image of the latest
 notification, so re-running the job of an older release after a newer one
-(or approving two releases' jobs in the wrong order) rolls them back to
-the older version.
+(or approving two releases' jobs in the wrong order) rolls them back to the
+older version.
 
 The CI workflow builds the image of every pull request and scans it with
 [Trivy](https://trivy.dev/) (the shared action
