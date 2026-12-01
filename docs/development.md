@@ -483,21 +483,21 @@ settings:
 
 Setting | Kind | Where | Meaning
 --- | --- | --- | ---
-`PUBGRADE_URL` | Variable | Repository | Base URL of the Pubgrade API, with `https://`. Switches the notification on.
-`PUBGRADE_REPOSITORY_ID` | Variable | Repository, or the `release` environment | The identifier from registering the repository in Pubgrade
+`PUBGRADE_URL` | Variable | Organization (or repository) | Base URL of the Pubgrade API, with `https://`
+`PUBGRADE_REPOSITORY_ID` | Variable | Repository | The identifier from registering the repository in Pubgrade. Switches the notification on, together with `PUBGRADE_URL`.
 `PUBGRADE_TOKEN` | Secret | The `release` environment | The access token from registering the repository in Pubgrade
 
-Without `PUBGRADE_URL`, the job "Notify Pubgrade" is skipped, so releases
-don't wait for its approval. Set `PUBGRADE_URL` for the repository, not in
-the `release` environment: a job's condition is evaluated before the job
-enters its environment, so a variable there doesn't switch the job on (and
-would override the repository's URL within the job). An organization
-variable would switch it on for every repository it is shared with, also
-those without a Pubgrade token. With `PUBGRADE_URL`, the job waits for an
-approval in the `release` environment, like pushing and publishing, and
-fails if one of the other settings is missing or invalid: the identifier and
-the token may only hold letters, digits, `.`, `~` and `-` (as Pubgrade
-issues them). If only this job fails or is rejected, the release is
+`PUBGRADE_URL` is usually an organization variable, so every repository of
+the organization sees it. The job "Notify Pubgrade" is skipped unless both
+`PUBGRADE_URL` and `PUBGRADE_REPOSITORY_ID` are set, i.e. until the
+repository is registered at Pubgrade (and in forks, which have neither), so
+releases don't wait for its approval. Set both as organization or repository
+variables, not in the `release` environment: a job's condition is evaluated
+before the job enters its environment, so a variable there doesn't switch
+the job on. Once both are set, the job waits for an approval in the
+`release` environment, like pushing and publishing, and fails if the token
+is missing or a setting is invalid: the identifier and the token may only
+hold letters, digits, `.`, `~` and `-` (as Pubgrade issues them). If only this job fails or is rejected, the release is
 published all the same: fix the settings and re-run the failed job (not all
 jobs, which fail in `publish` once the release is published), or leave it;
 don't release a new version for it. Re-running it notifies the deployments

@@ -624,17 +624,20 @@ jobs:
   # once; a failed run says so, and re-running this job sends it again. The
   # token is a secret of the `release` environment, like the other release
   # credentials, so this job needs an approval there, too. The job only runs
-  # if the variable `PUBGRADE_URL` is set for the repository: variables of an
-  # environment aren't visible to a job's `if:` (it is evaluated before the
-  # job enters the environment), and a check in a step would leave every
-  # release without Pubgrade waiting for an approval that serves nothing. The
-  # step fails if `PUBGRADE_REPOSITORY_ID` or `PUBGRADE_TOKEN` is missing or
-  # invalid. See "Versioning and releases" in `docs/development.md` for where
-  # to set them.
+  # once the repository is registered at Pubgrade: `PUBGRADE_URL` is an
+  # organization variable, visible to every repository, so the job also
+  # needs the repository variable `PUBGRADE_REPOSITORY_ID`. Both have to be
+  # visible to the job's `if:`, which is evaluated before the job enters its
+  # environment (variables of the environment don't count), and a check in a
+  # step would leave every release of an unregistered repository waiting for
+  # an approval that serves nothing. With both set, the step fails if
+  # `PUBGRADE_TOKEN` is missing or invalid (or the identifier is invalid).
+  # See "Versioning and releases" in `docs/development.md` for where to set
+  # them.
   notify:
     name: Notify Pubgrade
     needs: [prepare, publish]
-    if: vars.PUBGRADE_URL != ''
+    if: vars.PUBGRADE_URL != '' && vars.PUBGRADE_REPOSITORY_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release

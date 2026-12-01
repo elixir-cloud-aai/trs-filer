@@ -558,9 +558,11 @@ def test_notify_job() -> None:
     """The release workflow notifies Pubgrade once the image is tagged.
 
     `notify` needs `publish`, the job that tags the image `X.Y.Z`, so that
-    the subscribed deployments find the tag, and runs only if the repository
-    variable `PUBGRADE_URL` is set (so that releases without Pubgrade don't
-    wait for its approval), in the `release` environment (which holds its
+    the subscribed deployments find the tag, and runs only if both
+    `PUBGRADE_URL` (an organization variable, so it alone gates nothing) and
+    the repository variable `PUBGRADE_REPOSITORY_ID` are set (so that
+    releases of unregistered repositories don't wait for its approval), in
+    the `release` environment (which holds its
     token), without permissions. No other job needs it, so that a failed
     notification never holds up the release. Its only step is Pubgrade's
     action, pinned to the commit of v0.3.0, with the image as tagged
@@ -571,7 +573,9 @@ def test_notify_job() -> None:
     notify = jobs["notify"]
     assert notify["name"] == "Notify Pubgrade"
     assert notify["needs"] == ["prepare", "publish"]
-    assert notify["if"] == "vars.PUBGRADE_URL != ''"
+    assert notify["if"] == (
+        "vars.PUBGRADE_URL != '' && vars.PUBGRADE_REPOSITORY_ID != ''"
+    )
     assert notify["runs-on"] == "ubuntu-latest"
     assert notify["timeout-minutes"] == 10
     assert notify["environment"] == "release"
