@@ -112,7 +112,7 @@ dependencies = [
     # `Dockerfile` (`.github/dependabot.yml`); 0.23 for `null` in merged
     # specification files (`merge_null_removes`), and as subjects are
     # namespaced by issuer since 0.23 (`docs/upgrading.md`)
-    "foca>=0.23.0,<0.24",
+    "foca>=0.25.0,<0.26",
     "gunicorn>=26.2.0,<28",
     # Checks of GA4GH I/O Schema files against the vendored meta-schema
     # (`trs_filer/io_schema/`), JSON Schema Draft 2020-12 with

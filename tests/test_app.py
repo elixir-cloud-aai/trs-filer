@@ -1,4 +1,4 @@
-"""Tests of the app created from `config.yaml`, with FOCA 0.23."""
+"""Tests of the app created from `config.yaml`, with FOCA 0.25."""
 
 from collections.abc import Callable
 from copy import deepcopy
