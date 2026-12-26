@@ -104,9 +104,9 @@ startup and can't be changed via the API; rules added via the API (e.g.,
 which makes a user an admin) apply until they are deleted, also after the
 group mapping changes, so prefer groups (see [Admins](access-control.md#admins)).
 Users are named by their identifiers namespaced by issuer (see [User
-identifiers](configuration.md#user-identifiers)); rules for users that no
-trusted issuer has are refused (`400 Bad Request`, code `unknown-user`), as
-they would apply to nobody.
+identifiers](configuration.md#user-identifiers)); rules for users
+(`user:…`) named without the namespace of a trusted issuer are refused (`400
+Bad Request`, code `unknown-user`), as they would apply to nobody.
 The API is served like the TRS API (e.g., the Helm chart's Ingress routes
 all paths); to keep it off the internet, route only `/ga4gh/trs/v2/`
 through a reverse proxy.

@@ -965,6 +965,36 @@ def test_unknown_user(
     assert response.status_code == (200 if known else 403)
 
 
+def test_last_known_owner(
+    mongo_client: MongoClient[dict[str, Any]], overlay: Path
+) -> None:
+    """Owners that no trusted issuer has don't count as other owners.
+
+    For example, bare owners stored before the issuer namespaced its subjects
+    (FOCA 0.24): nobody could act as owner if the last other one was removed.
+
+    Args:
+        mongo_client: MongoDB client.
+        overlay: Config overlay.
+    """
+    bare = {"issuer": ISSUER, "namespace": ""}
+    _overlay(overlay, {"security": {"auth": {"issuers": [bare]}}})
+    tool_id = _register(create_app().app.test_client())
+    _overlay(overlay, {"security": {"auth": {"issuers": [ISSUER]}}})
+    client = create_app().app.test_client()
+    path = _user_path(tool_id, USER)
+    admin = make_headers(ADMIN)
+    response = client.put(path, json={"role": "owner"}, headers=admin)
+    assert response.status_code == 200
+    user = make_headers(USER)
+    assert client.delete(path, headers=user).status_code == 409
+    response = client.put(path, json={"role": "maintainer"}, headers=user)
+    assert response.status_code == 409
+    # the bare owner can be removed
+    bare_path = f"{TOOLS}/{tool_id}/permissions/users/{USER}"
+    assert client.delete(bare_path, headers=user).status_code == 200
+
+
 @pytest.mark.parametrize("bare", [False, True], ids=["namespaced", "bare"])
 def test_bare_user_in_policies(
     mongo_client: MongoClient[dict[str, Any]], overlay: Path, bare: bool

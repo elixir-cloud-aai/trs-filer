@@ -26,6 +26,10 @@ changes). The data and the configuration of 0.6.0 need no changes.
   Nothing changes for bare users of an issuer with `namespace: ""` (see [User
   identifiers](configuration.md#user-identifiers)): keep that setting if you
   have it.
+- **Last owners:** users that no trusted issuer has no longer count as
+  other owners of a tool: an owner can't be removed or downgraded (`409
+  Conflict`) if all others are such users, as nobody could act as owner
+  then. Before, only the very last owner was kept.
 - **Security:** the image has the fixed Debian packages for CVE-2026-136270
   (glibc), CVE-2026-107494 and CVE-2026-124709 (OpenSSL) and CVE-2026-150246
   (shadow-utils).
