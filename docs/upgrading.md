@@ -6,8 +6,33 @@ affected by the changes since the tag `v0.3.0` (2023) and the images
 published from `dev` before the move to FOCA 0.17 (tagged `latest` and by
 date, with FOCA 0.12); for images from `dev` since then, see [Images from
 `dev` since FOCA 0.17](#images-from-dev-since-foca-017).
-Upgrading from 0.5.0? See [From 0.5.0](#from-050); from 0.4.0, see
-[From 0.4.0](#from-040) too.
+Upgrading from 0.6.0? See [From 0.6.0](#from-060); from 0.5.0, see
+[From 0.5.0](#from-050) too, and from 0.4.0, also [From 0.4.0](#from-040).
+
+## From 0.6.0
+
+TRS-Filer runs on FOCA 0.25 (from 0.23; see FOCA's [migration guide for
+0.24](https://foca.readthedocs.io/en/v0.25.0/migration-0.24/); 0.25 needs no
+changes). The data and the configuration of 0.6.0 need no changes.
+
+- **Unknown users (breaking for some clients):** roles can no longer be
+  granted to users that no trusted issuer has, for example, to users named
+  without the namespace of the issuer (`alice` instead of
+  `https://login.example.org/oidc/|alice`). `PUT
+  /tools/{id}/permissions/users/{userId}` and FOCA's [permissions
+  API](operations.md#permissions-api) refuse them with `400 Bad Request` and
+  the code `unknown-user` in `errors`; before, such roles were stored, but
+  applied to nobody. Stored ones can still be listed, revoked and deleted.
+  Nothing changes for bare users of an issuer with `namespace: ""` (see [User
+  identifiers](configuration.md#user-identifiers)): keep that setting if you
+  have it.
+- **Last owners:** users that no trusted issuer has no longer count as
+  other owners of a tool: an owner can't be removed or downgraded (`409
+  Conflict`) if all others are such users, as nobody could act as owner
+  then. Before, only the very last owner was kept.
+- **Security:** the image has the fixed Debian packages for CVE-2026-136270
+  (glibc), CVE-2026-107494 and CVE-2026-124709 (OpenSSL) and CVE-2026-150246
+  (shadow-utils).
 
 ## From 0.5.0
 
@@ -395,8 +420,8 @@ clients, custom configs and log checks:
 
 ## Configuration
 
-TRS-Filer runs on FOCA 0.23 and Python 3.13. Custom configs must apply the
-config changes of FOCA 0.14 to 0.23 (see the [FOCA release
+TRS-Filer runs on FOCA 0.25 and Python 3.13. Custom configs must apply the
+config changes of FOCA 0.14 to 0.25 (see the [FOCA release
 notes](https://github.com/elixir-cloud-aai/foca/releases) and migration
 guides), e.g., `exceptions.mapping` instead of the old exception members,
 no `server.environment` or `server.use_reloader`, and no top-level

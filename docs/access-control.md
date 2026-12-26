@@ -96,7 +96,8 @@ Registry](https://cloud-registry.readthedocs.io/en/latest/access-control/#roles-
   namespaced by its issuer as `<namespace>|<sub>`, also with a single
   trusted issuer, e.g., `https://login.example.org/oidc/|alice`; see [User
   identifiers](configuration.md#user-identifiers); encode it in URLs,
-  slashes may also be kept):
+  slashes may also be kept). Users named without the namespace of a trusted
+  issuer are refused (`400 Bad Request`, code `unknown-user`):
 
   ```bash
   curl -X PUT "http://localhost:8080/ga4gh/trs/v2/tools/<id>/permissions/users/<user-id>" \
@@ -109,7 +110,8 @@ Registry](https://cloud-registry.readthedocs.io/en/latest/access-control/#roles-
   `"subject_type": "group"` for [groups](#roles-of-groups)), and `DELETE
   /tools/<id>/permissions/users/<user-id>` revokes them. The last owner of a
   tool can't be removed or downgraded (`409 Conflict`); delete the tool
-  instead.
+  instead. Owners that no trusted issuer has, for example, users stored
+  before the issuer namespaced its users, don't count as other owners.
 - **Maintainers** can add (`POST /tools/<id>/versions`) and replace (`PUT
   /tools/<id>/versions/<version-id>`) versions, but not delete versions,
   replace or delete the tool, or change its roles.

@@ -656,7 +656,9 @@ paths:
         on the tool: `owner` (replace and delete the tool and its versions,
         manage its roles) or `maintainer` (add and replace versions). Only
         for owners of the tool and admins. The last owner of a tool (user
-        or group) can't be downgraded (`409`). An extension of TRS-Filer.
+        or group) can't be downgraded (`409`). Users named without the
+        namespace of a trusted issuer are refused (`400`, code
+        `unknown-user`). An extension of TRS-Filer.
       operationId: putToolPermission
       x-openapi-router-controller: trs_filer.ga4gh.trs.permissions
       security:
@@ -723,7 +725,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The subject is the last owner of the tool, who can't
-            be removed or downgraded.
+            be removed or downgraded (users that no trusted issuer has don't
+            count as other owners).
           content:
             application/json:
               schema:
@@ -800,7 +803,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The subject is the last owner of the tool, who can't
-            be removed or downgraded.
+            be removed or downgraded (users that no trusted issuer has don't
+            count as other owners).
           content:
             application/json:
               schema:
@@ -886,7 +890,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The subject is the last owner of the tool, who can't
-            be removed or downgraded.
+            be removed or downgraded (users that no trusted issuer has don't
+            count as other owners).
           content:
             application/json:
               schema:
@@ -963,7 +968,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The subject is the last owner of the tool, who can't
-            be removed or downgraded.
+            be removed or downgraded (users that no trusted issuer has don't
+            count as other owners).
           content:
             application/json:
               schema:

@@ -901,6 +901,100 @@ def test_bare_subjects(
     assert response.status_code == 200
 
 
+@pytest.mark.parametrize(
+    ("issuer", "user", "known"),
+    [
+        (ISSUER, namespaced(COLLEAGUE), True),
+        (ISSUER, COLLEAGUE, False),
+        ({"issuer": ISSUER, "namespace": ""}, COLLEAGUE, True),
+    ],
+    ids=["namespaced", "bare", "bare-kept"],
+)
+@pytest.mark.parametrize("api", ["roles", "permissions"])
+def test_unknown_user(
+    mongo_client: MongoClient[dict[str, Any]],
+    overlay: Path,
+    issuer: str | dict[str, str],
+    user: str,
+    known: bool,
+    api: str,
+) -> None:
+    """Users that no trusted issuer has can't be granted roles (FOCA 0.24).
+
+    For example, users without the namespace of the issuer, unless it keeps
+    its subjects bare: the role would apply to nobody.
+
+    Args:
+        mongo_client: MongoDB client.
+        overlay: Config overlay.
+        issuer: Trusted issuer, as configured.
+        user: User identifier to grant the role to.
+        known: Whether the issuer has the user.
+        api: Whether to grant the role via the API of the app (`roles`) or
+            FOCA's permissions API.
+    """
+    _overlay(overlay, {"security": {"auth": {"issuers": [issuer]}}})
+    client = create_app().app.test_client()
+    tool = f"{TOOLS}/{_register(client)}"
+    if api == "roles":
+        response = client.put(
+            f"{tool}/permissions/users/{quote(user, safe='')}",
+            json={"role": "maintainer"},
+            headers=make_headers(USER),
+        )
+        location = ("parameter", "userId")
+    else:
+        rule = {"v0": f"user:{user}", "v1": "admin"}
+        response = client.post(
+            "/admin/access-control/permissions",
+            json={"policy_type": "g", "rule": rule},
+            headers=make_headers(ADMIN),
+        )
+        location = ("pointer", "#/rule/v0")
+    if known:
+        assert response.status_code in (200, 201)
+    else:
+        assert response.status_code == 400
+        key, value = location
+        assert [(e[key], e["code"]) for e in response.get_json()["errors"]] == [
+            (value, "unknown-user")
+        ]
+    response = client.post(
+        f"{tool}/versions", json=MOCK_VERSION_NO_ID, headers=make_headers(COLLEAGUE)
+    )
+    assert response.status_code == (200 if known else 403)
+
+
+def test_last_known_owner(
+    mongo_client: MongoClient[dict[str, Any]], overlay: Path
+) -> None:
+    """Owners that no trusted issuer has don't count as other owners.
+
+    For example, bare owners stored before the issuer namespaced its subjects
+    (FOCA 0.24): nobody could act as owner if the last other one was removed.
+
+    Args:
+        mongo_client: MongoDB client.
+        overlay: Config overlay.
+    """
+    bare = {"issuer": ISSUER, "namespace": ""}
+    _overlay(overlay, {"security": {"auth": {"issuers": [bare]}}})
+    tool_id = _register(create_app().app.test_client())
+    _overlay(overlay, {"security": {"auth": {"issuers": [ISSUER]}}})
+    client = create_app().app.test_client()
+    path = _user_path(tool_id, USER)
+    admin = make_headers(ADMIN)
+    response = client.put(path, json={"role": "owner"}, headers=admin)
+    assert response.status_code == 200
+    user = make_headers(USER)
+    assert client.delete(path, headers=user).status_code == 409
+    response = client.put(path, json={"role": "maintainer"}, headers=user)
+    assert response.status_code == 409
+    # the bare owner can be removed
+    bare_path = f"{TOOLS}/{tool_id}/permissions/users/{USER}"
+    assert client.delete(bare_path, headers=user).status_code == 200
+
+
 @pytest.mark.parametrize("bare", [False, True], ids=["namespaced", "bare"])
 def test_bare_user_in_policies(
     mongo_client: MongoClient[dict[str, Any]], overlay: Path, bare: bool

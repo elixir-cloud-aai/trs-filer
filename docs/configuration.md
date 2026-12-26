@@ -147,7 +147,12 @@ security:
 0.23: for deployments with roles stored by earlier images (see
 [Upgrading](upgrading.md#images-from-dev-since-foca-017)); new deployments
 shouldn't use it. See FOCA's [migration
-guide](https://foca.readthedocs.io/en/v0.23.0/migration-0.23/#subjects-are-always-namespaced-by-issuer).
+guide](https://foca.readthedocs.io/en/v0.25.0/migration-0.23/#subjects-are-always-namespaced-by-issuer).
+
+Roles can't be granted to users named without the namespace of a trusted
+issuer: they are refused with `400 Bad Request` and the code `unknown-user`
+(FOCA 0.24). Only the namespace is checked, not whether the user exists; and
+nothing is refused if the only trusted issuer has `namespace: ""`.
 
 ## Local overrides
 
