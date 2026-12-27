@@ -2,7 +2,6 @@
 
 import importlib.util
 import io
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -127,41 +126,6 @@ def test_is_latest(tag: str, tags: list[str], latest: bool) -> None:
     assert release_version.is_latest(tag, tags) is latest
 
 
-@pytest.mark.parametrize(
-    ("tag", "tags", "previous"),
-    [
-        # The first release
-        ("v0.3.0", [], None),
-        ("v0.3.0", ["v0.3.0"], None),
-        ("v0.3.0rc1", ["v0.3.0rc1"], None),
-        # Highest below, compared by numbers, not as text
-        ("v0.10.0", ["v0.2.0", "v0.9.9", "v0.10.0"], "v0.9.9"),
-        ("v1.0.0", ["v0.3.0", "v0.10.0", "v0.9.0"], "v0.10.0"),
-        # Higher releases (e.g., for a fix of an old minor) are ignored
-        ("v0.9.1", ["v0.9.0", "v0.9.1", "v0.10.0"], "v0.9.0"),
-        # Stable releases start after the previous stable release
-        ("v1.0.0", ["v0.3.0", "v1.0.0a1", "v1.0.0b1", "v1.0.0rc2"], "v0.3.0"),
-        # Without a stable release before, the highest pre-release (the
-        # generated notes can't start before the first tag)
-        ("v1.0.0", ["v1.0.0rc1"], "v1.0.0rc1"),
-        ("v0.3.0", ["v0.3.0a1", "v0.3.0rc1", "v0.3.0b2"], "v0.3.0rc1"),
-        ("v1.0.0", ["v0.9.0", "v1.0.0rc1"], "v0.9.0"),
-        # Pre-releases start after the previous release of any kind, ordered
-        # alpha < beta < release candidate < stable, then by number
-        ("v1.0.0rc2", ["v0.3.0", "v1.0.0rc1", "v1.0.0rc10"], "v1.0.0rc1"),
-        ("v1.0.0rc1", ["v0.3.0", "v1.0.0a2", "v1.0.0b1"], "v1.0.0b1"),
-        ("v1.0.0b1", ["v1.0.0a10", "v1.0.0a9", "v1.0.0rc1"], "v1.0.0a10"),
-        ("v1.0.0a1", ["v0.3.0", "v0.3.1rc1", "v1.0.0b1"], "v0.3.1rc1"),
-        ("v0.3.1rc1", ["v0.3.0", "v0.3.0rc1"], "v0.3.0"),
-        # Other tags are ignored
-        ("v0.3.0", ["v0.2.0", "v0.2.9+local", "v0.2.10.0", "garbage", ""], "v0.2.0"),
-    ],
-)
-def test_previous_tag(tag: str, tags: list[str], previous: str | None) -> None:
-    """The previous release is the highest of the right kind below the tag."""
-    assert release_version.previous_tag(tag, tags) == previous
-
-
 def test_order() -> None:
     """Releases are ordered by number, then pre-release kind and number."""
     tags = ["v1.0.0", "v1.0.0rc1", "v0.9.0", "v1.0.0a2", "v1.0.0b1", "v1.0.0a10"]
@@ -173,92 +137,6 @@ def test_order() -> None:
         "v1.0.0rc1",
         "v1.0.0",
     ]
-
-
-@pytest.mark.parametrize(
-    ("tags", "published", "output"),
-    [
-        ("v0.2.0\nv0.3.0\nv0.2.1rc1\n", "v0.2.0\nv0.2.1rc1\n", "previous_tag=v0.2.0\n"),
-        # No published releases (the first release)
-        ("v0.2.0\nv0.3.0\n", "", "previous_tag=\n"),
-        ("", "", "previous_tag=\n"),
-        # The release's own tag among the published ones (a rerun)
-        ("v0.2.0\nv0.3.0\n", "v0.3.0\nv0.2.0\n", "previous_tag=v0.2.0\n"),
-        ("v0.3.0\n", "v0.3.0\n", "previous_tag=\n"),
-        # Tags without a published release (e.g., whose release failed) and
-        # published releases outside the release's history are ignored
-        ("v0.2.0\nv0.2.1\nv0.3.0\n", "v0.2.0\nv0.2.2\n", "previous_tag=v0.2.0\n"),
-        ("v0.2.1\nv0.3.0\n", "v0.2.2\n", "previous_tag=\n"),
-        # Only whole lines match
-        ("v0.2.0\nv0.2.1\n", "v0.2.10\nv0.2.0 \n", "previous_tag=\n"),
-        # Undecodable bytes don't match
-        ("v0.2.0\nv0.2.1\n", b"v0.2.0\xff\nv0.2.1\n", "previous_tag=v0.2.1\n"),
-        # Lines end at line feeds only: other line breaks stay in the tag
-        ("v0.2.0\nv0.2.1\u2028x\n", "v0.2.0\nv0.2.1\n", "previous_tag=v0.2.0\n"),
-        ("v0.2.0\nv0.2.1\n", "v0.2.0\nv0.2.1\u2028x\n", "previous_tag=v0.2.0\n"),
-        ("v0.2.0\nv0.2.1\r\n", "v0.2.0\nv0.2.1\n", "previous_tag=v0.2.0\n"),
-    ],
-)
-def test_main_previous(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    tags: str,
-    published: str | bytes,
-    output: str,
-) -> None:
-    """`previous` counts the tags in the history that have a published release.
-
-    The tags in the release's history come from standard input, those of the
-    published releases from the file given with `--published`.
-    """
-    published_file = tmp_path / "published"
-    published_file.write_bytes(
-        published.encode() if isinstance(published, str) else published
-    )
-    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(tags.encode())))
-    assert (
-        release_version.main(["previous", "v0.3.0", "--published", str(published_file)])
-        == 0
-    )
-    captured = capsys.readouterr()
-    assert captured.out == output
-    assert captured.err == ""
-
-
-def test_main_previous_unreadable(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-) -> None:
-    """A missing file of published tags fails with an error annotation."""
-    missing = tmp_path / "missing"
-    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(b"v0.2.0\n")))
-    assert (
-        release_version.main(["previous", "v0.3.0", "--published", str(missing)]) == 1
-    )
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert captured.err.startswith("::error::Cannot read published tags: ")
-    assert str(missing) in captured.err
-
-
-@pytest.mark.parametrize(
-    "args",
-    [
-        ["previous", "v0.3.0"],
-        ["outputs", "v0.3.0", "--published", "published"],
-        ["latest", "v0.3.0", "--published", "published"],
-    ],
-)
-def test_main_published_usage(
-    capsys: pytest.CaptureFixture[str], args: list[str]
-) -> None:
-    """`--published` is required for `previous` and rejected otherwise."""
-    with pytest.raises(SystemExit) as exc_info:
-        release_version.main(args)
-    assert exc_info.value.code == 2
-    assert "--published is required for, and only for" in capsys.readouterr().err
 
 
 def test_main_outputs(capsys: pytest.CaptureFixture[str]) -> None:
@@ -303,7 +181,6 @@ def test_main_latest(
     [
         ["outputs", "0.3.0"],
         ["latest", "v0.3.0+local"],
-        ["previous", "v0.3", "--published", os.devnull],
     ],
 )
 def test_main_invalid_tag(
@@ -343,20 +220,6 @@ def test_main_usage(capsys: pytest.CaptureFixture[str]) -> None:
         ),
         (["latest", "v1.2.3"], "v1.2.2\nv1.2.3\n", 0, "latest=true\n", ""),
         (
-            ["previous", "v1.2.3", "--published", os.devnull],
-            "v1.2.2\nv1.2.3\n",
-            0,
-            "previous_tag=\n",
-            "",
-        ),
-        (
-            ["previous", "v1.2.3", "--published", "published"],
-            "v1.2.1\nv1.2.2\nv1.2.3\n",
-            0,
-            "previous_tag=v1.2.1\n",
-            "",
-        ),
-        (
             ["outputs", "1.2.3"],
             "",
             1,
@@ -375,7 +238,6 @@ def test_script(
     stderr: str,
 ) -> None:
     """The script runs as the release workflow calls it."""
-    (tmp_path / "published").write_text("v1.2.1\nv1.2.3\n")
     result = subprocess.run(  # noqa: S603 (fixed arguments, no shell)
         [sys.executable, "-I", str(SCRIPT), *args],
         input=stdin,
@@ -391,18 +253,13 @@ def test_script(
     )
 
 
-def test_script_reads_all_input(tmp_path: Path) -> None:
-    """`previous` reads all of standard input, also without published releases.
+def test_script_reads_all_input() -> None:
+    """`latest` reads all of standard input.
 
-    The release workflow pipes `git tag` into the script under
-    `set -o pipefail`: a reader that exits before reading all of it (as
-    `grep -Fx -f` with an empty file of patterns does) kills the writer with
-    `SIGPIPE` and fails the step on the first release.
+    The release workflow pipes `git tag` into the script: a reader that
+    exits before reading all of it kills the writer with `SIGPIPE`.
     """
-    published = tmp_path / "published"
-    published.write_text("")
-    args = [sys.executable, "-I", str(SCRIPT), "previous", "v1.0.0"]
-    args += ["--published", str(published)]
+    args = [sys.executable, "-I", str(SCRIPT), "latest", "v1.0.0"]
     with subprocess.Popen(  # noqa: S603 (fixed arguments, no shell)
         args,
         stdin=subprocess.PIPE,
@@ -415,4 +272,4 @@ def test_script_reads_all_input(tmp_path: Path) -> None:
         for number in range(100_000):
             process.stdin.write(f"v0.0.{number}\n".encode())
         stdout, stderr = process.communicate(timeout=60)
-    assert (process.returncode, stdout, stderr) == (0, b"previous_tag=\n", b"")
+    assert (process.returncode, stdout, stderr) == (0, b"latest=false\n", b"")
