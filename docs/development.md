@@ -412,22 +412,22 @@ agreed format (see below), and, with the shared action
 [`publish-release`](https://github.com/elixir-cloud-aai/.github/tree/main/actions/publish-release)
 (`check-only`), that no published release of the tag exists. It packages the
 Helm chart with the release version as `version` and `appVersion`, so that it
-deploys the release image (`elixircloud/trs-filer:X.Y.Z`; the repository's
-`appVersion` is `dev`), with the library chart (checked against
-`deployment/charts.sha256`). In the packaged README, links to the latest docs
-and to files on branch `dev` point to the release (`/en/vX.Y.Z/`,
-`blob/vX.Y.Z/`); the release fails if any link to a version that moves is left
-(`scripts/chart_readme.py`). The chart in the repository is unchanged. After
-approval in the `release` environment, it builds the image, pushes it by
-digest (untagged, with SBOM and provenance attestations) and checks that the
-app reports the release version; it then scans exactly that digest for
-vulnerabilities, in a job without credentials. After a second approval in the
-`release` environment (once the scan passed), it checks that the chart it
-downloads is the one it packaged (a single file with the name and SHA-256
-recorded when packaging; if not, the job fails before it attests, signs or
-tags anything) and that the image tag `X.Y.Z` doesn't exist or points to that
-digest already, attests the build provenance of the scanned digest and signs
-it (see [Verifying images and
+deploys the release image (upstream `elixircloud/trs-filer:X.Y.Z`; in forks,
+the image of their `DOCKERHUB_ORG`; the repository's `appVersion` is `dev`),
+with the library chart (checked against `deployment/charts.sha256`). In the
+packaged README, links to the latest docs and to files on branch `dev` point
+to the release (`/en/vX.Y.Z/`, `blob/vX.Y.Z/`); the release fails if any link
+to a version that moves is left (`scripts/chart_readme.py`). The chart in the
+repository is unchanged. After approval in the `release` environment, it
+builds the image, pushes it by digest (untagged, with SBOM and provenance
+attestations) and checks that the app reports the release version; it then
+scans exactly that digest for vulnerabilities, in a job without credentials.
+After a second approval in the `release` environment (once the scan passed),
+it checks that the chart it downloads is the one it packaged (a single file
+with the name and SHA-256 recorded when packaging; if not, the job fails
+before it attests, signs or tags anything) and that the image tag `X.Y.Z`
+doesn't exist or points to that digest already, attests the build provenance
+of the scanned digest and signs it (see [Verifying images and
 charts](operations.md#verifying-images-and-charts)), attests and signs the
 chart, and tags exactly that image `X.Y.Z` (and `latest`, if it is the highest
 stable release on `main`). Then, if the repository is registered at Pubgrade,
@@ -460,17 +460,18 @@ and unsigned; if `release-image` fails after signing, the digest stays signed
 only the failed jobs reuses the digest already pushed (and scans it again if
 the scan failed) and the packaged chart. Re-running all jobs builds a new
 image digest (the image build is not reproducible) and packages the chart
-again. It works only until the image is tagged: once the image tag `X.Y.Z`
-exists, `release-image` fails (step "Check the version tag") before it
-attests, signs or tags the new digest, and once the GitHub release is
-published, `prepare` fails already, so that `X.Y.Z` and `latest` keep pointing
-to the released image. So re-run only the failed jobs; if that can't finish
-the release, release a new patch version. Re-runs use the workflow of the
-tagged commit, so for releases tagged with an older workflow (check the steps'
-names in the run), never re-run all jobs. Images of commits on `dev` are
-published by the CI workflow (environment `dev-images`): it pushes the image
-by digest, scans it, and attests, signs and tags exactly that digest once all
-other jobs passed.
+again. It works only until the image is tagged: if the image tag `X.Y.Z`
+points to another digest, `release-image` fails (step "Check the version tag")
+before it attests, signs or tags the new one (a re-run of only the failed jobs
+has the same digest and passes), and once the GitHub release is published,
+`prepare` fails already, so that `X.Y.Z` and `latest` keep pointing to the
+released image. So re-run only the failed jobs; if that can't finish the
+release, release a new patch version. Re-runs use the workflow of the tagged
+commit, so for releases tagged with an older workflow (check the steps' names
+in the run), never re-run all jobs. Images of commits on `dev` are published
+by the CI workflow (environment `dev-images`): it pushes the image by digest,
+scans it, and attests, signs and tags exactly that digest once all other jobs
+passed.
 
 After the job "Release image" has tagged the image, the workflow registers the
 image, with the release tag, at
@@ -661,10 +662,12 @@ the Docker Hub secrets in an environment `dev-images`), so that the scan jobs,
 which have no secrets, know the image name too, and the released chart's
 default image (`trsFiler.image`) is the published one. The release workflow
 fails in forks without `DOCKERHUB_ORG`, or with `elixircloud`, before it
-builds anything: set the variable before pushing a test tag. Forks without
-`DOCKERHUB_ORG` publish nothing: their CI runs the same checks (the scan of a
-local build included, without the upload to code scanning) and passes without
-the secrets, and their weekly scan is skipped.
+builds anything: set the variable before pushing a test tag. The fork's Docker
+Hub repository must be public, as the scan and the check of the version tag
+read it without credentials. Forks without `DOCKERHUB_ORG` publish nothing:
+their CI runs the same checks (the scan of a local build included, without the
+upload to code scanning) and passes without the secrets, and their weekly scan
+is skipped.
 
 On Read the Docs, the default version is `stable` (the highest release)
 from the first release on, and the default branch is left empty, so that

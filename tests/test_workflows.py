@@ -259,7 +259,11 @@ def test_release_chart_signature_passed() -> None:
     )
     steps = _release_steps("release-image")
     assert steps["Sign chart"]["id"] == "sign-chart"
-    assert 'sha256sum "${CHART}.sigstore.json"' in steps["Sign chart"]["run"]
+    # The output that `publish` checks the bundle against
+    assert steps["Sign chart"]["run"].splitlines()[1:] == [
+        'echo "sha256=$(sha256sum "${CHART}.sigstore.json" | cut -d \' \' -f 1)"'
+        ' >> "${GITHUB_OUTPUT}"'
+    ]
     upload = steps["Upload chart signature"]["with"]
     assert upload["name"] == "chart-signature"
     assert (
