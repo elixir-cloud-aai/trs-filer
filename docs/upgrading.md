@@ -23,7 +23,9 @@ changes). The data and the configuration of 0.6.0 need no changes.
   API](operations.md#permissions-api) refuse them with `400 Bad Request` and
   the code `unknown-user` in `errors`; before, such roles were stored, but
   applied to nobody. Stored ones can still be listed, revoked and deleted.
-  Nothing changes for bare users of an issuer with `namespace: ""` (see [User
+  Before upgrading, make clients that grant roles send the full identifier,
+  and grant roles stored for such users again under it. Nothing changes for
+  bare users of an issuer with `namespace: ""` (see [User
   identifiers](configuration.md#user-identifiers)): keep that setting if you
   have it.
 - **Last owners:** users that no trusted issuer has no longer count as
@@ -32,7 +34,8 @@ changes). The data and the configuration of 0.6.0 need no changes.
   then. Before, only the very last owner was kept.
 - **Security:** the image has the fixed Debian packages for CVE-2026-136270
   (glibc), CVE-2026-107494 and CVE-2026-124709 (OpenSSL) and CVE-2026-150246
-  (shadow-utils).
+  (shadow-utils), and urllib3 2.8.1, which fixes CVE-2026-141412 to
+  CVE-2026-141415.
 
 ## From 0.5.0
 
