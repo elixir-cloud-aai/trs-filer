@@ -362,24 +362,44 @@ def test_check_relative_links(markdown: str, line: int) -> None:
         "Intro, [docs](https://trs-filer.readthedocs.io/en/v1.0.0/).\n",
         "Intro, [docs](HTTPS://example.org/) and [mail](mailto:a@example.org).\n",
         "Intro, [docs](<https://example.org/a b>).\n",
-        "Intro, [below](#fixes), <https://example.org/>.\n",
+        "Intro, <https://example.org/>.\n",
         "Intro, [docs][d].\n\n[d]: https://example.org/\n",
         "Intro, [d]: not a definition, and [b] (c).\n",
-        "Intro, with a footnote[^1].\n\n[^1]: The footnote.\n",
-        'Intro, <a href="https://example.org/">docs</a>, <a href="#x">x</a>.\n',
-        # Other attributes
-        '<img data-src="logo.png" src="https://example.org/logo.png"> Intro.\n',
-        # Query parameters of autolinks and URLs
-        "Intro, <https://example.org/search?src=mail>.\n",
-        "Intro, if a<b, see [x](https://example.org/?href=c).\n",
+        'Intro, <a href="https://example.org/">docs</a>.\n',
         # Targets on the next line of block quotes
         "> [!IMPORTANT]\n> See [the docs](\n> https://example.org/x).\n",
         "Intro, [a][a].\n\n> [a]:\n> https://example.org/x\n",
     ],
 )
 def test_check_absolute_links(markdown: str) -> None:
-    """Links with a scheme, and links within the page, are accepted."""
+    """Links with a scheme are accepted."""
     assert release_notes.check(markdown) == []
+
+
+@pytest.mark.parametrize(
+    ("markdown", "line"),
+    [
+        # Links within the page
+        ("Intro, [below](#fixes).\n", 1),
+        ("Intro, [below][b].\n\n[b]: #fixes\n", 3),
+        ('Intro, <a href="#fixes">below</a>.\n', 1),
+        # No links, but the action's pattern matches
+        ("Intro, with a footnote[^1].\n\n[^1]: The footnote.\n", 3),
+        ('<img data-src="logo.png" src="https://example.org/logo.png"> Intro.\n', 1),
+        ("Intro, <https://example.org/search?src=mail>.\n", 1),
+        ("Intro, set `src = config`.\n", 1),
+    ],
+)
+def test_check_shared_action(markdown: str, line: int) -> None:
+    """What the shared action takes for relative links is rejected, once.
+
+    The release workflow runs the action's check only once the tag, which
+    can't be moved, is pushed, so this check must not be laxer.
+    """
+    assert [
+        (finding.line, finding.message.startswith("Relative link"))
+        for finding in release_notes.check(markdown)
+    ] == [(line, True)]
 
 
 def test_check_relative_and_moving_links() -> None:

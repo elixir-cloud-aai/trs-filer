@@ -21,11 +21,11 @@
 # (`publish`; see "Verifying images and charts" in `docs/operations.md`).
 # `push` and `release-image` each need approval in the `release`
 # environment, and so does `notify` if it runs.
-# Re-running all jobs builds and scans a new digest (and packages the chart
-# again), but fails before it attests, signs or tags anything if the GitHub
-# release is published already (in `prepare`) or the version tag of the
-# image exists (in `release-image`): the release then needs a new patch
-# version. Re-running failed jobs reuses the digest already pushed (and
+# Re-running all jobs fails in `prepare`, before anything is built, if the
+# GitHub release is published already. Otherwise it packages the chart again
+# and builds and scans a new digest, but fails in `release-image`, before
+# anything is attested, signed or tagged, if the version tag of the image
+# exists. In both cases, the release needs a new patch version. Re-running failed jobs reuses the digest already pushed (and
 # scans it again if the scan failed). The tag is the only source of the
 # version: it is passed to the image build (the Docker build gets no Git
 # metadata) and set as the chart's `version` and `appVersion` (the tag of
@@ -128,7 +128,7 @@ jobs:
       # Curated release notes are published as written, so they must exist
       # (`publish-release` needs them), be finished (no `TODO`, `FIXME`) and
       # be in the agreed format, without links to versions that move
-      # (`scripts/release_notes.py`, which the shared action doesn't check)
+      # (`scripts/release_notes.py`; the shared action doesn't check these)
       - name: Check release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -551,8 +551,8 @@ jobs:
           image: ${{ vars.DOCKERHUB_ORG || 'elixircloud' }}/trs-filer:${{ needs.prepare.outputs.version }}
           git-tag: ${{ github.ref_name }}
 
-  # Creates the GitHub release of the tag, last, with the shared action
-  # `publish-release`: the curated notes of the tagged commit
+  # Creates the GitHub release of the tag, once the image is tagged, with the
+  # shared action `publish-release`: the curated notes of the tagged commit
   # (`docs/releases/<version>.md`), then GitHub's generated notes under
   # `## Commits`, with the `**Full Changelog**` line last, and the chart and
   # its Sigstore bundle attached (as a draft that gets the files and is
@@ -624,7 +624,9 @@ jobs:
       # tag passes unchanged only if it has these notes, flags and assets
       # (e.g., when this job is re-run after a creation that wasn't
       # reported); re-run only the failed jobs, as `prepare` fails for a
-      # published release
+      # published release. Don't re-run `release-image` then either: it signs
+      # the chart anew, and this step fails, as the published signature
+      # differs (the release itself is fine)
       - name: Create release
         uses: elixir-cloud-aai/.github/actions/publish-release@dcd7fa1486ed33b3d7f680d00510de71bfbfb82e # v1.3.0
         with:

@@ -29,8 +29,6 @@ TAG = re.compile(
     r"(?:(?P<pre_kind>a|b|rc)(?P<pre_number>0|[1-9][0-9]*))?",
     re.ASCII,
 )
-# Kinds of pre-releases, in their order (stable releases come after them)
-PRE_RELEASES = ("a", "b", "rc")
 
 
 @dataclass(frozen=True)
@@ -47,9 +45,6 @@ class Release:
         prerelease: Whether the release is a GitHub pre-release: alpha, beta
             and release candidate versions, and all releases before 1.0.0.
         number: Major, minor and patch number, to order stable releases.
-        order: Key to order all releases: the number, then the kind (alpha,
-            beta and release candidate versions before the stable one) and
-            the number of the pre-release.
     """
 
     version: str
@@ -57,7 +52,6 @@ class Release:
     stable: bool
     prerelease: bool
     number: tuple[int, int, int]
-    order: tuple[int, int, int, int, int]
 
     def outputs(self) -> list[str]:
         """Return the outputs of the release as `GITHUB_OUTPUT` lines."""
@@ -90,14 +84,12 @@ def parse_tag(tag: str) -> Release:
     base = ".".join(map(str, number))
     pre_kind = match["pre_kind"]
     pre = f"{pre_kind}{match['pre_number']}" if pre_kind else None
-    kind = PRE_RELEASES.index(pre_kind) if pre_kind else len(PRE_RELEASES)
     return Release(
         version=tag.removeprefix("v"),
         chart_version=f"{base}-{pre}" if pre else base,
         stable=pre is None,
         prerelease=pre is not None or number[0] == 0,
         number=number,
-        order=(*number, kind, int(match["pre_number"] or 0)),
     )
 
 
@@ -137,7 +129,7 @@ def read_lines(data: bytes) -> list[str]:
         data: Tags, one per line, as UTF-8.
 
     Returns:
-        The lines, split at line feeds only (as `git tag` and `gh` write
+        The lines, split at line feeds only (as `git tag` writes
         them), so that other line breaks (e.g., U+2028) stay in a tag and
         make it invalid instead of yielding a valid-looking part of it;
         undecodable bytes are replaced, so that tags with them are ignored

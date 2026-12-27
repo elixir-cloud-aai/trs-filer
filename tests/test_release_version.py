@@ -126,19 +126,6 @@ def test_is_latest(tag: str, tags: list[str], latest: bool) -> None:
     assert release_version.is_latest(tag, tags) is latest
 
 
-def test_order() -> None:
-    """Releases are ordered by number, then pre-release kind and number."""
-    tags = ["v1.0.0", "v1.0.0rc1", "v0.9.0", "v1.0.0a2", "v1.0.0b1", "v1.0.0a10"]
-    assert sorted(tags, key=lambda tag: release_version.parse_tag(tag).order) == [
-        "v0.9.0",
-        "v1.0.0a2",
-        "v1.0.0a10",
-        "v1.0.0b1",
-        "v1.0.0rc1",
-        "v1.0.0",
-    ]
-
-
 def test_main_outputs(capsys: pytest.CaptureFixture[str]) -> None:
     """`outputs` prints the outputs of a tag."""
     assert release_version.main(["outputs", "v0.3.0"]) == 0

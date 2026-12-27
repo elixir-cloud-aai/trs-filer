@@ -16,15 +16,17 @@ The release body never changes, so curated notes must not link to versions
 that move (`UNVERSIONED`, e.g., the latest docs or branch `dev`), but to the
 release's (e.g., `/en/vX.Y.Z/`, `blob/vX.Y.Z/`). Relative links (e.g.,
 `../upgrading.md`), which work in the docs built from `docs/releases/`, don't
-work in the release body, so curated notes link with full URLs (or within
-the page, `#...`).
+work in the release body, so curated notes link with full URLs. Links within
+the page (`#...`) are rejected too, as the shared action (below) rejects them.
 
 The curated notes (`docs/releases/<version>.md`) hold parts 1 and 2; the
 release workflow (`.github/workflows/release.yml`) creates the release with
 the shared action `elixir-cloud-aai/.github/actions/publish-release`, which
 checks the format too and adds parts 3 and 4 from GitHub's `generate-notes`
-API. This check adds the rule on links to versions that move, which is this
-repository's own.
+API. That check runs only once the tag is pushed, so this one, which CI and
+maintainers run before, must reject all that it rejects (`SHARED_RELATIVE`).
+It also rejects links to versions that move, relative URLs of `srcset`, and
+relative targets on the line after the link's text.
 
 Commands:
     `check <notes>`: check the structure of curated notes.
@@ -126,12 +128,22 @@ SRCSET_URL = re.compile(r"(?:^|,)\s*([^\s,]+)", re.ASCII)
 # Whitespace around link targets (ASCII only: GitHub keeps other spaces, e.g.,
 # no-break spaces, in the target)
 _SPACE = " \t\n\r\f"
-# Targets that aren't relative: with a scheme (e.g., `https:`, `mailto:`), or
-# within the page (`#fixes`)
-ABSOLUTE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:|#", re.ASCII)
+# Targets that aren't relative: with a scheme (e.g., `https:`, `mailto:`)
+ABSOLUTE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:", re.ASCII)
 RELATIVE_LINK = (
     "relative links work in the docs, but not in the release body; link the"
     " release's docs with their URL (https://.../en/vX.Y.Z/...)"
+)
+# What the shared action `publish-release` takes for relative links, line by
+# line: its pattern `RELATIVE` (v1.3.0, `publish.py`; copied, keep it the same
+# when the pin of the action moves). It also matches text that is no link,
+# e.g., footnotes (`[^1]: ...`), `src=` in URLs or code, and `data-src`
+_NO_SCHEME = r"(?:<|(?!<))(?![a-z][a-z0-9+.-]*:)"
+SHARED_RELATIVE = re.compile(
+    rf"\]\([ \t]*{_NO_SCHEME}[^)\s<>]"
+    rf"|^ {{0,3}}\[[^\]]+\]:[ \t]*{_NO_SCHEME}[^\s<>]"
+    r"|\b(?:href|src)[ \t]*=[ \t]*[\"']?(?![a-z][a-z0-9+.-]*:)[^\s\"'>]",
+    re.ASCII | re.IGNORECASE,
 )
 
 
@@ -408,8 +420,9 @@ def _relative_links(text: str) -> list[Finding]:
         text: Curated release notes, lines joined with line feeds.
 
     Returns:
-        A finding for each link target without a scheme that doesn't point
-        within the page (`ABSOLUTE`), also an empty one, on its line.
+        A finding for each link target without a scheme (`ABSOLUTE`), also
+        an empty one, on its line, and one for each other line that the
+        shared action rejects (`SHARED_RELATIVE`).
     """
     # Positions of the line feeds, to find the line of each target
     breaks = [index for index, character in enumerate(text) if character == "\n"]
@@ -424,6 +437,17 @@ def _relative_links(text: str) -> list[Finding]:
                     f"Relative link ('{stripped.rstrip(_SPACE)}'): {RELATIVE_LINK}",
                 )
             )
+    found = {finding.line for finding in findings}
+    findings += [
+        Finding(
+            number,
+            "Relative link, or text that the shared action publish-release"
+            " takes for one (e.g., a footnote or 'src='): use full URLs, and"
+            " reword the rest",
+        )
+        for number, line in enumerate(text.split("\n"), start=1)
+        if number not in found and SHARED_RELATIVE.search(line)
+    ]
     return findings
 
 

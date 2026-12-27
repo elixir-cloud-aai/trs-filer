@@ -171,6 +171,11 @@ def test_publish_after_scan() -> None:
             assert determine["env"]["DIGEST"] == "${{ needs.push.outputs.digest }}"
             assert 'echo "image=${IMAGE_NAME}@${DIGEST}"' in determine["run"]
         assert "scan" in jobs[signing]["needs"], name
+        if name == "release.yml":
+            # No condition: `always()` or `!cancelled()` would sign and tag an
+            # image whose scan failed
+            assert "if" not in jobs["scan"]
+            assert "if" not in jobs[signing]
         (build,) = _steps(jobs["push"], "docker/build-push-action")
         assert build["with"]["sbom"] is True, name
         assert build["with"]["provenance"] == "mode=max", name
@@ -840,6 +845,20 @@ def test_release_published_last() -> None:
         if "id-token" in job.get("permissions", {})
     }
     assert signing == {"release-image"}
+
+
+def test_release_commit_checked_out() -> None:
+    """All jobs after `prepare` use the commit that it checked.
+
+    The tags that decide `latest` are fetched just before, so that a re-run
+    of an older release doesn't move `latest` back.
+    """
+    for job_id in ("push", "scan", "release-image", "publish"):
+        checkout = _release_steps(job_id)["Check out repository"]
+        assert checkout["with"]["ref"] == "${{ needs.prepare.outputs.sha }}", job_id
+    steps = _release_steps("release-image")
+    latest = steps["Check whether this is the highest release"]
+    assert latest["run"].startswith("git fetch --quiet --force --tags origin")
 
 
 @pytest.mark.parametrize(
