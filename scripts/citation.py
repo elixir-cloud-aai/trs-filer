@@ -2,7 +2,8 @@
 
 Zenodo archives each GitHub release with the `CITATION.cff` of the tagged
 commit, so `version` and `date-released` are set before the release is
-tagged, and the release workflow checks them. Errors are printed as GitHub
+tagged. Maintainers run this script then; the release workflow checks the file
+with the shared action `check-release`. Errors are printed as GitHub
 annotations to standard error.
 
 Commands:
@@ -13,10 +14,10 @@ Commands:
         `date-released` is a date (YYYY-MM-DD) that is not in the future
         (UTC).
 
-Only the stdlib is used, so the workflows run it without installing the
-package. Both keys must be top-level keys with plain or quoted single-line
-values (as `set` writes them); the rest of the file is kept as is. The
-schema itself is checked by `cffconvert --validate` in CI.
+Only the stdlib is used, so it runs without installing the package. Both
+keys must be top-level keys with plain or quoted single-line values (as `set`
+writes them); the rest of the file is kept as is. The schema itself is checked
+by `cffconvert --validate` in CI.
 """
 
 import argparse
@@ -31,8 +32,7 @@ import tempfile
 
 CITATION = Path(__file__).resolve().parents[1] / "CITATION.cff"
 
-# Release versions as in the release tags (checked by the release workflow
-# before this script runs), without the `v`: `X.Y.Z`, or `X.Y.ZaN`,
+# Release versions as in the release tags, without the `v`: `X.Y.Z`, or `X.Y.ZaN`,
 # `X.Y.ZbN` and `X.Y.ZrcN` for alpha, beta and release candidates
 VERSION = re.compile(
     r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
